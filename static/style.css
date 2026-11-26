@@ -1,0 +1,399 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg-fallback: #0b111e;
+  --card-bg: rgba(15, 23, 42, 0.28);
+  --panel-bg: rgba(15, 23, 42, 0.22);
+  --border-dynamic: rgba(255, 255, 255, 0.28);
+  --accent-dynamic: #7dd3fc;
+  --btn-gradient-start: #38bdf8;
+  --btn-gradient-end: #0284c7;
+  --text-main: #ffffff;
+  --text-muted: rgba(248, 250, 252, 0.88);
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100dvh;
+  transform: none !important;
+  rotate: none !important;
+}
+
+body {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  color: var(--text-main);
+  background: transparent;
+  overflow-x: hidden;
+  position: relative;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+/* Full-Cover Upright Background Image */
+.bg-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  background-color: var(--bg-fallback);
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  image-orientation: from-image;
+  transition: background-image 0.4s ease;
+  z-index: -3;
+}
+
+/* Weather Atmosphere Scrim (Sunny vs Rain) */
+.bg-scrim {
+  position: fixed;
+  inset: 0;
+  transition: background 0.45s ease;
+  z-index: -2;
+}
+
+.bg-scrim.atmosphere-sunny {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 214, 130, 0.14) 0%,
+    rgba(15, 23, 42, 0.16) 55%,
+    rgba(15, 23, 42, 0.30) 100%
+  );
+}
+
+.bg-scrim.atmosphere-rain {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.30) 0%,
+    rgba(15, 23, 42, 0.42) 60%,
+    rgba(9, 13, 22, 0.56) 100%
+  );
+}
+
+/* Rain Droplets Overlay */
+.weather-particles {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: -1;
+}
+
+.raindrop {
+  position: absolute;
+  top: -20px;
+  width: 2px;
+  height: 18px;
+  background: linear-gradient(to bottom, transparent, rgba(186, 230, 253, 0.92));
+  animation: fallRain linear infinite;
+}
+
+@keyframes fallRain {
+  to {
+    transform: translateY(105vh) translateX(-18px);
+  }
+}
+
+/* Mobile & Laptop Layout */
+.app-shell {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(36px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (min-width: 768px) {
+  .app-shell {
+    max-width: 820px;
+    padding-top: 28px;
+  }
+}
+
+/* Search Bar, Suggestions & Single Larger Rounded Check Button */
+.search-header {
+  width: 100%;
+}
+
+.search-box-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.search-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border-dynamic);
+  border-radius: 999px;
+  padding: 6px 6px 6px 16px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+
+.search-pill input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-main);
+  font-size: 15px;
+  padding: 10px 4px;
+}
+
+.search-pill input::placeholder {
+  color: var(--text-muted);
+}
+
+.action-btn-lg {
+  min-height: 50px;
+  padding: 0 26px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--btn-gradient-start), var(--btn-gradient-end));
+  color: #05111b;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+  white-space: nowrap;
+  text-shadow: none;
+}
+
+.action-btn-lg:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.action-btn-lg:active {
+  transform: scale(0.97);
+}
+
+/* Live Search Suggestions Dropdown */
+.suggestions-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  background: rgba(10, 15, 28, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-dynamic);
+  border-radius: 20px;
+  padding: 8px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.suggestions-panel.hidden {
+  display: none;
+}
+
+.suggestion-item {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 14px;
+  padding: 10px 12px;
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: background 0.2s ease;
+}
+
+.suggestion-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.suggestion-item strong {
+  font-size: 14px;
+}
+
+.suggestion-item span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Transparent Report Card so Background Image Shows Through */
+.weather-card {
+  background: var(--card-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border-dynamic);
+  border-radius: 28px;
+  padding: 22px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.region-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-dynamic);
+  margin-bottom: 4px;
+}
+
+.city-title {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.landmark-caption {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.weather-icon {
+  font-size: 46px;
+}
+
+.temp-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.temp-value {
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.condition-text {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.feels-like {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Atmosphere Switcher */
+.effect-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.effect-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.effect-btn {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-dynamic);
+  background: var(--panel-bg);
+  color: var(--text-main);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.3s ease, border-color 0.25s ease;
+}
+
+.effect-btn.active {
+  background: var(--accent-dynamic);
+  color: #06131e;
+  font-weight: 700;
+  border-color: var(--accent-dynamic);
+  text-shadow: none;
+}
+
+/* Transparent Metric Boxes */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.metric-box {
+  background: var(--panel-bg);
+  border: 1px solid var(--border-dynamic);
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+
+.metric-box span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.metric-box strong {
+  font-size: 16px;
+}
+
+/* Transparent Hourly Forecast Table */
+.hourly-section h2 {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 18px;
+  border: 1px solid var(--border-dynamic);
+  background: var(--panel-bg);
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+
+.forecast-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.forecast-table th,
+.forecast-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+}
+
+.forecast-table th {
+  color: var(--accent-dynamic);
+  font-weight: 600;
+  background: rgba(9, 13, 22, 0.22);
+}
+
+.forecast-table tr:last-child td {
+  border-bottom: none;
+}

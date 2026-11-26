@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <title>Atmosphere Weather</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <!-- Full-Cover Landmark Background & Weather Atmosphere Layer -->
+  <div id="bg-layer" class="bg-layer"></div>
+  <div id="bg-scrim" class="bg-scrim atmosphere-sunny"></div>
+
+  <!-- Animated Rain Droplets Layer -->
+  <div id="weather-particles" class="weather-particles"></div>
+
+  <main class="app-shell">
+    <!-- Top Search Bar with Single Larger Rounded Check Button -->
+    <header class="search-header">
+      <div class="search-box-wrapper">
+        <div class="search-pill">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            id="city-input"
+            type="text"
+            placeholder="Start typing a place name..."
+            autocomplete="off"
+          />
+          <button id="check-btn" class="action-btn-lg" type="button">
+            Check
+          </button>
+        </div>
+
+        <!-- Dynamic Search Suggestions (Shown Only After Typing) -->
+        <div id="suggestions-panel" class="suggestions-panel hidden" role="listbox"></div>
+      </div>
+    </header>
+
+    <!-- Transparent Weather Report Card -->
+    <section class="weather-card" id="report-card">
+      <div class="card-top">
+        <div>
+          <p id="region-badge" class="region-badge">Bengaluru, Karnataka</p>
+          <h1 id="city-title" class="city-title">Bengaluru, Karnataka, India</h1>
+          <p id="landmark-caption" class="landmark-caption">Nearby landmark: Vidhana Soudha</p>
+        </div>
+        <div id="weather-icon" class="weather-icon">☀️</div>
+      </div>
+
+      <div class="temp-row">
+        <span id="temp-value" class="temp-value">25°</span>
+        <div class="temp-meta">
+          <p id="condition-text" class="condition-text">Sunny &amp; Clear</p>
+          <p id="feels-like" class="feels-like">Feels like 26°</p>
+        </div>
+      </div>
+
+      <!-- Weather Atmosphere Mode -->
+      <div class="effect-bar">
+        <span class="effect-label">Atmosphere:</span>
+        <button class="effect-btn active" data-effect="">Auto</button>
+        <button class="effect-btn" data-effect="rain">🌧️ Rain</button>
+        <button class="effect-btn" data-effect="sunny">☀️ Sunny</button>
+      </div>
+
+      <!-- Transparent Metric Boxes -->
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <span>Humidity</span>
+          <strong id="humidity-val">62%</strong>
+        </div>
+        <div class="metric-box">
+          <span>Wind</span>
+          <strong id="wind-val">11 km/h</strong>
+        </div>
+        <div class="metric-box">
+          <span>Theme Sync</span>
+          <strong id="theme-status">Auto-Matched</strong>
+        </div>
+      </div>
+
+      <!-- Transparent Hourly Forecast Table -->
+      <div class="hourly-section">
+        <h2>Hourly Forecast</h2>
+        <div class="table-wrap">
+          <table class="forecast-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Sky</th>
+                <th>Temp</th>
+                <th>Humidity</th>
+              </tr>
+            </thead>
+            <tbody id="hourly-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const cityInput = document.getElementById("city-input");
+    const checkBtn = document.getElementById("check-btn");
+    const bgLayer = document.getElementById("bg-layer");
+    const bgScrim = document.getElementById("bg-scrim");
+    const particlesEl = document.getElementById("weather-particles");
+    const suggestionsPanel = document.getElementById("suggestions-panel");
+
+    let selectedEffect = "";
+    let suggestTimer = null;
+    let activeSearchSeq = 0;
+
+    function applyAdaptiveColorsFromImage(imgElement) {
+      try {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        canvas.width = 24;
+        canvas.height = 24;
+        ctx.drawImage(imgElement, 0, 0, 24, 24);
+
+        const data = ctx.getImageData(0, 0, 24, 24).data;
+        let r = 0, g = 0, b = 0, count = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          r += data[i];
+          g += data[i + 1];
+          b += data[i + 2];
+          count++;
+        }
+
+        r = Math.round(r / count);
+        g = Math.round(g / count);
+        b = Math.round(b / count);
+
+        const darkR = Math.round(r * 0.34);
+        const darkG = Math.round(g * 0.34);
+        const darkB = Math.round(b * 0.34);
+
+        const root = document.documentElement.style;
+        root.setProperty("--card-bg", `rgba(${darkR}, ${darkG}, ${darkB}, 0.28)`);
+        root.setProperty("--panel-bg", `rgba(${darkR}, ${darkG}, ${darkB}, 0.22)`);
+        root.setProperty(
+          "--border-dynamic",
+          `rgba(${Math.min(r + 95, 255)}, ${Math.min(g + 95, 255)}, ${Math.min(b + 95, 255)}, 0.34)`
+        );
+        root.setProperty(
+          "--accent-dynamic",
+          `rgb(${Math.min(r + 120, 255)}, ${Math.min(g + 130, 255)}, ${Math.min(b + 145, 255)})`
+        );
+      } catch (_) {
+        // Keep translucent default if canvas sampling is blocked
+      }
+    }
+
+    function setBackgroundFromUrls(urls, seq) {
+      if (!Array.isArray(urls) || !urls.length) return;
+      const isLandscape = window.innerWidth >= window.innerHeight;
+
+      function tryAt(idx) {
+        if (idx >= urls.length || seq !== activeSearchSeq) return;
+        const candidate = urls[idx];
+        const probe = new Image();
+        probe.crossOrigin = "Anonymous";
+
+        probe.onload = () => {
+          if (seq !== activeSearchSeq) return;
+          if (isLandscape && probe.naturalHeight > probe.naturalWidth * 1.25 && idx < urls.length - 1) {
+            tryAt(idx + 1);
+            return;
+          }
+          bgLayer.style.backgroundImage = `url("${candidate}")`;
+          applyAdaptiveColorsFromImage(probe);
+        };
+
+        probe.onerror = () => {
+          tryAt(idx + 1);
+        };
+
+        probe.src = candidate;
+      }
+
+      tryAt(0);
+    }
+
+    function applyWeatherAtmosphere(effect) {
+      particlesEl.innerHTML = "";
+      bgScrim.classList.remove("atmosphere-rain", "atmosphere-sunny");
+
+      if (effect === "rain") {
+        bgScrim.classList.add("atmosphere-rain");
+        const count = 75;
+        for (let i = 0; i < count; i++) {
+          const drop = document.createElement("span");
+          drop.className = "raindrop";
+          drop.style.left = Math.random() * 100 + "%";
+          drop.style.animationDuration = (0.6 + Math.random() * 0.5) + "s";
+          drop.style.animationDelay = Math.random() * 1.8 + "s";
+          drop.style.opacity = (0.4 + Math.random() * 0.6).toFixed(2);
+          particlesEl.appendChild(drop);
+        }
+      } else {
+        bgScrim.classList.add("atmosphere-sunny");
+      }
+    }
+
+    async function fetchSuggestions(query) {
+      const trimmed = (query || "").trim();
+      if (trimmed.length < 2) {
+        suggestionsPanel.classList.add("hidden");
+        suggestionsPanel.innerHTML = "";
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/suggest?q=${encodeURIComponent(trimmed)}`);
+        const data = await res.json();
+        const list = data.suggestions || [];
+
+        if (!list.length) {
+          suggestionsPanel.classList.add("hidden");
+          return;
+        }
+
+        suggestionsPanel.innerHTML = list
+          .map(
+            (item) => `
+          <button type="button" class="suggestion-item" data-place="${item.name}">
+            <strong>${item.name}</strong>
+            <span>${item.display}</span>
+          </button>
+        `
+          )
+          .join("");
+        suggestionsPanel.classList.remove("hidden");
+
+        suggestionsPanel.querySelectorAll(".suggestion-item").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const placeName = btn.dataset.place;
+            cityInput.value = placeName;
+            suggestionsPanel.classList.add("hidden");
+            loadWeather(placeName);
+          });
+        });
+      } catch (_) {
+        suggestionsPanel.classList.add("hidden");
+      }
+    }
+
+    async function loadWeather(query) {
+      const q = (query || cityInput.value || "Bengaluru").trim();
+      if (!q) return;
+
+      const seq = ++activeSearchSeq;
+      suggestionsPanel.classList.add("hidden");
+      checkBtn.textContent = "...";
+      checkBtn.disabled = true;
+
+      try {
+        const params = new URLSearchParams({ q });
+        if (selectedEffect) params.set("effect", selectedEffect);
+
+        const res = await fetch(`/api/weather?${params.toString()}`);
+        const data = await res.json();
+        if (seq !== activeSearchSeq) return;
+
+        const { location, weather } = data;
+
+        // Render weather & report card immediately
+        document.getElementById("region-badge").textContent = location.region_label;
+        document.getElementById("city-title").textContent = location.display_name;
+        document.getElementById("landmark-caption").textContent = location.landmark_caption;
+        document.getElementById("weather-icon").textContent = weather.icon;
+        document.getElementById("temp-value").textContent = `${weather.temp}°`;
+        document.getElementById("condition-text").textContent = weather.condition;
+        document.getElementById("feels-like").textContent = `Feels like ${weather.feels_like}°`;
+        document.getElementById("humidity-val").textContent = `${weather.humidity}%`;
+        document.getElementById("wind-val").textContent = `${weather.wind} km/h`;
+
+        const tbody = document.getElementById("hourly-tbody");
+        tbody.innerHTML = weather.hourly
+          .map(
+            (item) => `
+          <tr>
+            <td>${item.time}</td>
+            <td>${item.icon} ${item.condition}</td>
+            <td><strong>${item.temp}°</strong></td>
+            <td>${item.humidity}%</td>
+          </tr>
+        `
+          )
+          .join("");
+
+        applyWeatherAtmosphere(weather.effect);
+
+        // Load landmark/place background image asynchronously
+        setBackgroundFromUrls(location.bg_images || [], seq);
+      } finally {
+        if (seq === activeSearchSeq) {
+          checkBtn.textContent = "Check";
+          checkBtn.disabled = false;
+        }
+      }
+    }
+
+    function runSearch() {
+      const val = cityInput.value.trim();
+      if (val) {
+        loadWeather(val);
+      } else {
+        cityInput.focus();
+      }
+    }
+
+    checkBtn.addEventListener("click", runSearch);
+
+    cityInput.addEventListener("input", () => {
+      clearTimeout(suggestTimer);
+      suggestTimer = setTimeout(() => {
+        fetchSuggestions(cityInput.value);
+      }, 180);
+    });
+
+    cityInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runSearch();
+      } else if (e.key === "Escape") {
+        suggestionsPanel.classList.add("hidden");
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-box-wrapper")) {
+        suggestionsPanel.classList.add("hidden");
+      }
+    });
+
+    document.querySelectorAll(".effect-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".effect-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedEffect = btn.dataset.effect;
+        loadWeather(cityInput.value);
+      });
+    });
+
+    loadWeather("Bengaluru");
+  </script>
+</body>
+</html>
