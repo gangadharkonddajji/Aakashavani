@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
   <title>Atmosphere Weather</title>
-    <link rel="stylesheet" href="/style.css" /> 
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
   <!-- Full-Cover Landmark Background & Weather Atmosphere Layer -->
@@ -44,6 +44,7 @@
           <p id="region-badge" class="region-badge">Bengaluru, Karnataka</p>
           <h1 id="city-title" class="city-title">Bengaluru, Karnataka, India</h1>
           <p id="landmark-caption" class="landmark-caption">Nearby landmark: Vidhana Soudha</p>
+          <p id="weather-date" class="weather-date"></p>
         </div>
         <div id="weather-icon" class="weather-icon">☀️</div>
       </div>
@@ -100,6 +101,12 @@
     </section>
   </main>
 
+  <!-- Flirty Weather Popup Toast -->
+  <div id="flirty-popup" class="flirty-popup hidden" role="status" aria-live="polite">
+    <p id="flirty-popup-text" class="flirty-popup-text"></p>
+    <button type="button" id="flirty-popup-close" class="flirty-popup-close" aria-label="Close">✕</button>
+  </div>
+
   <script>
     const cityInput = document.getElementById("city-input");
     const checkBtn = document.getElementById("check-btn");
@@ -107,10 +114,33 @@
     const bgScrim = document.getElementById("bg-scrim");
     const particlesEl = document.getElementById("weather-particles");
     const suggestionsPanel = document.getElementById("suggestions-panel");
+    const flirtyPopup = document.getElementById("flirty-popup");
+    const flirtyPopupText = document.getElementById("flirty-popup-text");
+    const flirtyPopupClose = document.getElementById("flirty-popup-close");
 
     let selectedEffect = "";
+    let selectedCoords = null;
     let suggestTimer = null;
     let activeSearchSeq = 0;
+    let flirtyHideTimer = null;
+
+    function showFlirtyPopup(message) {
+      if (!message) {
+        flirtyPopup.classList.add("hidden");
+        return;
+      }
+      clearTimeout(flirtyHideTimer);
+      flirtyPopupText.textContent = message;
+      flirtyPopup.classList.remove("hidden");
+      flirtyHideTimer = setTimeout(() => {
+        flirtyPopup.classList.add("hidden");
+      }, 15000);
+    }
+
+    flirtyPopupClose.addEventListener("click", () => {
+      clearTimeout(flirtyHideTimer);
+      flirtyPopup.classList.add("hidden");
+    });
 
     function applyAdaptiveColorsFromImage(imgElement) {
       try {
@@ -225,8 +255,8 @@
 
         suggestionsPanel.innerHTML = list
           .map(
-            (item) => `
-          <button type="button" class="suggestion-item" data-place="${item.name}">
+            (item, idx) => `
+          <button type="button" class="suggestion-item" data-idx="${idx}">
             <strong>${item.name}</strong>
             <span>${item.display}</span>
           </button>
@@ -237,10 +267,16 @@
 
         suggestionsPanel.querySelectorAll(".suggestion-item").forEach((btn) => {
           btn.addEventListener("click", () => {
-            const placeName = btn.dataset.place;
-            cityInput.value = placeName;
+            const chosen = list[Number(btn.dataset.idx)];
+            if (!chosen) return;
+            cityInput.value = chosen.display;
+            selectedCoords = {
+              lat: chosen.lat,
+              lon: chosen.lon,
+              label: chosen.display,
+            };
             suggestionsPanel.classList.add("hidden");
-            loadWeather(placeName);
+            loadWeather(chosen.display, selectedCoords);
           });
         });
       } catch (_) {
@@ -248,7 +284,7 @@
       }
     }
 
-    async function loadWeather(query) {
+    async function loadWeather(query, coordsOverride = null) {
       const q = (query || cityInput.value || "Bengaluru").trim();
       if (!q) return;
 
@@ -260,6 +296,11 @@
       try {
         const params = new URLSearchParams({ q });
         if (selectedEffect) params.set("effect", selectedEffect);
+        if (coordsOverride && coordsOverride.lat != null && coordsOverride.lon != null) {
+          params.set("lat", coordsOverride.lat);
+          params.set("lon", coordsOverride.lon);
+          if (coordsOverride.label) params.set("label", coordsOverride.label);
+        }
 
         const res = await fetch(`/api/weather?${params.toString()}`);
         const data = await res.json();
@@ -267,10 +308,10 @@
 
         const { location, weather } = data;
 
-        // Render weather & report card immediately
         document.getElementById("region-badge").textContent = location.region_label;
         document.getElementById("city-title").textContent = location.display_name;
         document.getElementById("landmark-caption").textContent = location.landmark_caption;
+        document.getElementById("weather-date").textContent = weather.date || "";
         document.getElementById("weather-icon").textContent = weather.icon;
         document.getElementById("temp-value").textContent = `${weather.temp}°`;
         document.getElementById("condition-text").textContent = weather.condition;
@@ -279,7 +320,8 @@
         document.getElementById("wind-val").textContent = `${weather.wind} km/h`;
 
         const tbody = document.getElementById("hourly-tbody");
-        tbody.innerHTML = weather.hourly
+        tbody.innerHTML = (weather.hourly || [])
+          .slice(0, 5)
           .map(
             (item) => `
           <tr>
@@ -293,9 +335,8 @@
           .join("");
 
         applyWeatherAtmosphere(weather.effect);
-
-        // Load landmark/place background image asynchronously
         setBackgroundFromUrls(location.bg_images || [], seq);
+        showFlirtyPopup(weather.flirty_line || "");
       } finally {
         if (seq === activeSearchSeq) {
           checkBtn.textContent = "Check";
@@ -307,7 +348,9 @@
     function runSearch() {
       const val = cityInput.value.trim();
       if (val) {
-        loadWeather(val);
+        const useCoords =
+          selectedCoords && selectedCoords.label === val ? selectedCoords : null;
+        loadWeather(val, useCoords);
       } else {
         cityInput.focus();
       }
@@ -316,6 +359,7 @@
     checkBtn.addEventListener("click", runSearch);
 
     cityInput.addEventListener("input", () => {
+      selectedCoords = null;
       clearTimeout(suggestTimer);
       suggestTimer = setTimeout(() => {
         fetchSuggestions(cityInput.value);
@@ -342,7 +386,10 @@
         document.querySelectorAll(".effect-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         selectedEffect = btn.dataset.effect;
-        loadWeather(cityInput.value);
+        const val = cityInput.value.trim();
+        const useCoords =
+          selectedCoords && selectedCoords.label === val ? selectedCoords : null;
+        loadWeather(val, useCoords);
       });
     });
 

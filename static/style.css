@@ -271,6 +271,13 @@ body {
   margin-top: 4px;
 }
 
+.weather-date {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-dynamic);
+  margin-top: 4px;
+}
+
 .weather-icon {
   font-size: 46px;
 }
@@ -356,6 +363,62 @@ body {
 
 .metric-box strong {
   font-size: 16px;
+}
+
+/* Flirty Weather Popup Toast */
+.flirty-popup {
+  position: fixed;
+  right: 18px;
+  bottom: 20px;
+  max-width: min(380px, calc(100vw - 36px));
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-dynamic);
+  border-radius: 20px;
+  padding: 14px 16px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.38);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  z-index: 50;
+  animation: popupSlideUp 0.28s ease;
+}
+
+.flirty-popup.hidden {
+  display: none;
+}
+
+.flirty-popup-text {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-main);
+  flex: 1;
+}
+
+.flirty-popup-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+.flirty-popup-close:hover {
+  color: var(--text-main);
+}
+
+@keyframes popupSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* Transparent Hourly Forecast Table */
